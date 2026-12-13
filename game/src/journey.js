@@ -1,4 +1,4 @@
-import { START_SEED, buildWorld, column, row, id, moveTarget, interaction,
+import { START_SEED, buildWorld, column, row, moveTarget, interaction,
   visibleFrom, routeTo, regionOf } from './topology.js';
 
 export const STEP_MS = 130;
@@ -140,18 +140,19 @@ export function landmarkHint(state) {
 
 export function currentGoal(state) {
   if (state.mode === 'escaped') return 'The observatory is awake';
-  if (state.seals === 3) return 'Reach the Zenith Gate';
-  if (!(state.seals & 1)) {
-    return regionOf(state.cell) === 0
-      ? state.phase === 'solar' ? 'Turn the Sun Orrery' : 'Cross the Moon Bridge'
-      : 'Calibrate the Lunar Lens';
+  const region = regionOf(state.cell);
+  if (region === 0) {
+    return state.phase === 'solar' ? 'Turn the Sun Orrery' : 'Cross the Moon Bridge';
   }
-  return regionOf(state.cell) === 2 ? 'Calibrate the Solar Lens' : state.phase === 'solar'
-    ? 'Cross the Sun Bridge' : 'Turn the Tide Orrery';
-}
-
-export function cellAtMapPoint(x, y, width, height) {
-  const col = Math.floor(x / width * 21);
-  const line = Math.floor(y / height * 11);
-  return col >= 0 && col < 21 && line >= 0 && line < 11 ? id(col, line) : null;
+  if (!(state.seals & 1)) {
+    if (region === 2) {
+      return state.phase === 'lunar' ? 'Turn the Crown Orrery' : 'Return to the Lunar Chasm';
+    }
+    return state.phase === 'lunar' ? 'Calibrate the Lunar Lens' : 'Turn the Tide Orrery to Lunar';
+  }
+  if (region === 1) {
+    return state.phase === 'solar' ? 'Cross the Sun Bridge' : 'Turn the Tide Orrery to Solar';
+  }
+  if (state.seals === 3) return 'Reach the Zenith Gate';
+  return state.phase === 'solar' ? 'Calibrate the Solar Lens' : 'Turn the Crown Orrery to Solar';
 }

@@ -6,6 +6,8 @@
 
 The Meridian Observatory is an astronomical labyrinth. Align its orreries to open bridges and gates in Solar or Lunar light. Restore both lenses and escape through the Zenith Gate. A secret vault lies off the main route.
 
+![Solar alignment extends the bridge into the Crown Observatory](screenshots/01-solar-alignment.jpg)
+
 ## Play
 
 Run `node serve.ts` with Node.js 22.18 or later, then open http://localhost:8080 in desktop Chrome. The game runs offline with its included files.

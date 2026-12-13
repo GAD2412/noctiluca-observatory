@@ -10,87 +10,10 @@
 import { column, row, regionOf, farEnd, allowsPassage } from './topology.js';
 import { createTerrainLayer } from './terrain.js';
 
-// ─── Palette ─────────────────────────────────────────────────────────────────
-
-const P = {
-  // Solar Court  (warm brass, ochre, terracotta)
-  solar: {
-    sky:    '#1a1008',
-    floor:  '#5c3a1e',
-    slab:   '#7a4f28',
-    slabHi: '#c4883c',
-    slabSh: '#3a2010',
-    wall:   '#8b5e2c',
-    wallHi: '#d4a060',
-    wallSh: '#2a1808',
-    engrave:'#c49830',
-    glow:   '#ffb84a',
-    chasim: '#0d0808',
-  },
-  // Lunar Chasm  (steel-blue, teal, silver)
-  lunar: {
-    sky:    '#060c14',
-    floor:  '#1a2a3a',
-    slab:   '#243448',
-    slabHi: '#4a7090',
-    slabSh: '#0e1820',
-    wall:   '#2c4460',
-    wallHi: '#6090b8',
-    wallSh: '#080e18',
-    engrave:'#50a0c8',
-    glow:   '#80d0ff',
-    chasm:  '#040810',
-  },
-  // Crown Observatory  (deep indigo, gold accent)
-  crown: {
-    sky:    '#08060e',
-    floor:  '#1c1830',
-    slab:   '#28243e',
-    slabHi: '#5040a0',
-    slabSh: '#100c20',
-    wall:   '#382c60',
-    wallHi: '#8060d8',
-    wallSh: '#0e0a1a',
-    engrave:'#b890ff',
-    glow:   '#d0b0ff',
-    chasm:  '#02020a',
-  },
-  // Shared
-  gate:    '#c0a040',
-  gateDim: '#40300a',
-  bridge:  '#8b7040',
-  bridgeHi:'#d0a060',
-  relicGlow:'#ff8040',
-  exitGlow: '#ffe060',
-  phaseStation:'#ffffff',
-};
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function pal(regionIdx, key) {
-  if (regionIdx === 0) return P.solar[key]  ?? P.solar.glow;
-  if (regionIdx === 1) return P.lunar[key]  ?? P.lunar.glow;
-  return P.crown[key] ?? P.crown.glow;
-}
+const TAU = Math.PI * 2;
 
 function lerp(a, b, t) { return a + (b - a) * t; }
-function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-
-function hexToRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function lerpColor(a, b, t) {
-  const [ar, ag, ab] = hexToRgb(a);
-  const [br, bg, bb] = hexToRgb(b);
-  const r = Math.round(lerp(ar, br, t));
-  const g = Math.round(lerp(ag, bg, t));
-  const bl = Math.round(lerp(ab, bb, t));
-  return `rgb(${r},${g},${bl})`;
-}
-
-// ─── Main factory ─────────────────────────────────────────────────────────────
+function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 
 export function createScene(canvas, world) {
   const W = world.width;
@@ -129,22 +52,6 @@ export function createScene(canvas, world) {
     const ideal = full + 64 <= cw ? (cw - full) / 2 : clamp(focus, cw - full - 33, 32);
     cameraX = cameraX === null || frame.reducedMotion ? ideal : lerp(cameraX, ideal, .12);
     ox = Math.round(cameraX);
-  }
-
-  // ── Draw helpers ─────────────────────────────────────────────────────────────
-
-  function bevel(ctx, x, y, w, h, color, hiColor, shColor, depth = 3) {
-    // Fill
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-    // Top/left highlight
-    ctx.fillStyle = hiColor;
-    ctx.fillRect(x, y, w, depth);
-    ctx.fillRect(x, y, depth, h);
-    // Bottom/right shadow
-    ctx.fillStyle = shColor;
-    ctx.fillRect(x, y + h - depth, w, depth);
-    ctx.fillRect(x + w - depth, y, depth, h);
   }
 
   function drawSky(frame) {
@@ -346,61 +253,13 @@ export function createScene(canvas, world) {
       drawArmillarySphere(ctx, x, y, cs * .47, phase, time, anim?.cell === c ? anim : null);
 
     } else if (lm.kind === 'calibration') {
-      // Glowing beacon
-      const bit = lm.bit ?? 0;
-      const active = (seals & bit) !== 0;
-      const glow = active ? 1 : 0.3 + 0.2 * Math.sin(time * 2 + bit);
-      ctx.globalAlpha = glow;
-      // Outer ring
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.strokeStyle = active ? P.exitGlow : '#888888';
-      ctx.lineWidth = Math.max(2, cs * 0.06);
-      ctx.stroke();
-      // Inner dot
-      ctx.beginPath();
-      ctx.arc(x, y, r * 0.4, 0, Math.PI * 2);
-      ctx.fillStyle = active ? P.exitGlow : '#555555';
-      ctx.fill();
-      // Conduit rays when active
-      if (active) {
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + time * 0.5;
-          ctx.beginPath();
-          ctx.moveTo(x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5);
-          ctx.lineTo(x + Math.cos(a) * r * 1.1, y + Math.sin(a) * r * 1.1);
-          ctx.strokeStyle = P.exitGlow;
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-      }
-
+      drawCelestialLens(x, y, cs * .35, lm, Boolean(seals & lm.bit),
+        anim?.cell === c && anim.kind === 'calibration' ? anim.p : 0);
     } else if (lm.kind === 'relic') {
-      // Relic chamber doorway
-      const found = relicFound;
-      ctx.globalAlpha = found ? 0.4 : 0.8 + 0.2 * Math.sin(time * 1.5);
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.strokeStyle = P.relicGlow;
-      ctx.lineWidth = Math.max(2, cs * 0.08);
-      ctx.stroke();
-      if (!found) {
-        // Question mark
-        ctx.font = `bold ${Math.max(10, cs * 0.4)}px serif`;
-        ctx.fillStyle = P.relicGlow;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('?', x, y);
-      } else {
-        ctx.font = `${Math.max(10, cs * 0.35)}px serif`;
-        ctx.fillStyle = P.relicGlow;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('★', x, y);
-      }
-
+      drawVaultPrism(x, y, cs * .35, time, relicFound,
+        anim?.cell === c && anim.kind === 'relic' ? anim.p : 0);
     } else if (lm.kind === 'exit') {
-      drawExit(ctx, x, y, r, time, seals, anim);
+      drawExit(x, y, cs * .47, time, seals, anim);
     }
     ctx.restore();
   }
@@ -472,73 +331,167 @@ export function createScene(canvas, world) {
     ctx.restore();
   }
 
-  function drawExit(ctx, x, y, r, time, seals, anim) {
-    const isUnlocked = seals === 3; // both calibrations done
-    const escaping = anim && anim.kind === 'escape';
-    const p = escaping ? anim.p : 0;
-
-    if (!isUnlocked && !escaping) {
-      // Locked portal
-      ctx.globalAlpha = 0.5;
-      ctx.strokeStyle = '#888888';
-      ctx.lineWidth = Math.max(2, r * 0.1);
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.font = `${Math.max(10, r * 0.7)}px serif`;
-      ctx.fillStyle = '#888888';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('🔒', x, y);
-      return;
-    }
-
-    // Unlocked — glowing stargate
-    const gp = escaping ? p : (0.5 + 0.5 * Math.sin(time * 2));
-    const outerR = r * (1 + gp * 0.5);
-    const grad = ctx.createRadialGradient(x, y, r * 0.1, x, y, outerR);
-    grad.addColorStop(0, `rgba(255,230,80,${0.9 + p * 0.1})`);
-    grad.addColorStop(0.5, `rgba(180,100,255,${0.6 + p * 0.4})`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
+  function drawCelestialLens(x, y, r, item, aligned, p) {
+    const lunar = item.phase === 'lunar';
+    const tone = lunar ? '#bceaf2' : '#ffe0a2';
+    const flare = Math.sin(p * Math.PI);
+    const height = r * (.75 + flare * .24);
+    localLight(x, y, r * (3.1 + 2.2 * flare), lunar ? '#62c4e97a' : '#ee985e81', '#dac79412');
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#111723d9';
     ctx.beginPath();
-    ctx.arc(x, y, outerR, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
+    ctx.ellipse(0, r * .06, r * .83, r * .33, 0, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = '#ac906c';
+    ctx.lineWidth = r * .075;
+    ctx.stroke();
 
-    // Spinning rings
-    for (let i = 0; i < 4; i++) {
-      const a = time * (1 + i * 0.4) * (i % 2 ? 1 : -1);
+    if (p || aligned) {
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(a);
-      ctx.strokeStyle = `rgba(255,230,80,${0.7 + p * 0.3})`;
-      ctx.lineWidth = Math.max(1, r * 0.07);
-      ctx.globalAlpha = 0.8;
+      ctx.globalAlpha = aligned ? .40 : .43 + .42 * flare;
+      ctx.fillStyle = tone;
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * (0.9 - i * 0.15), r * (0.4 - i * 0.05), 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.moveTo(-r * .15, -height);
+      ctx.lineTo(-r * (.28 + p * .77), -r * (1.9 + .7 * flare));
+      ctx.lineTo(r * (.29 + p * 1.0), -r * (1.9 + .7 * flare));
+      ctx.lineTo(r * .15, -height);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
 
-    // Star burst escape
-    if (escaping) {
-      ctx.save();
-      ctx.globalAlpha = p * 0.8;
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        const len = r * (1 + p * 2);
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
-        ctx.strokeStyle = P.exitGlow;
-        ctx.lineWidth = Math.max(1, r * 0.04);
-        ctx.stroke();
+    ctx.translate(0, -height);
+    const glass = ctx.createRadialGradient(-r * .19, -r * .17, 0, 0, 0, r * .67);
+    glass.addColorStop(0, aligned || p ? '#fff7de' : '#75858e');
+    glass.addColorStop(.48, tone);
+    glass.addColorStop(1, lunar ? '#305469' : '#9b6042');
+    ctx.fillStyle = glass;
+    ctx.strokeStyle = tone;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * .53, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#252b38b8';
+    ctx.beginPath();
+    if (lunar) {
+      ctx.arc(-r * .07, 0, r * .34, Math.PI * .28, Math.PI * 1.72, false);
+      ctx.arc(r * .14, 0, r * .32, Math.PI * 1.61, Math.PI * .39, true);
+    } else {
+      for (let i = 0; i <= 16; i++) {
+        const angle = i * Math.PI / 8;
+        const radius = r * (i % 2 ? .17 : .4);
+        ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
       }
-      ctx.restore();
     }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
   }
 
-  // ── Astronomer (player) ───────────────────────────────────────────────────────
+  function drawVaultPrism(x, y, r, time, found, p) {
+    const bloom = Math.sin(Math.PI * p);
+    localLight(x, y, r * (2.8 + bloom * 2.2), '#f5b47c80', '#e7894024');
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = '#cf9659';
+    ctx.lineWidth = r * .08;
+    for (const scale of [.88, 1.15]) {
+      ctx.beginPath();
+      ctx.ellipse(0, 1, r * scale, r * scale * .62, 0, 0, TAU);
+      ctx.stroke();
+    }
+
+    if (!found || p) {
+      const lift = r * (.60 + bloom * 1.12);
+      const width = r * (.30 + .14 * Math.cos(time * 1.35));
+      const prism = ctx.createLinearGradient(-width, -lift, width, 0);
+      prism.addColorStop(0, '#793852');
+      prism.addColorStop(.37, '#ffdbc0');
+      prism.addColorStop(.65, '#f8a071');
+      prism.addColorStop(1, '#a35f8a');
+      ctx.beginPath();
+      ctx.moveTo(0, -lift - r * .61);
+      ctx.lineTo(width, -lift);
+      ctx.lineTo(0, -lift + r * .42);
+      ctx.lineTo(-width, -lift);
+      ctx.closePath();
+      ctx.fillStyle = prism;
+      ctx.fill();
+      ctx.strokeStyle = '#ffe5bf';
+      ctx.stroke();
+      if (p) {
+        ctx.strokeStyle = '#f5bd72';
+        ctx.globalAlpha = bloom * .8;
+        ctx.beginPath();
+        ctx.moveTo(-r, r * .23);
+        ctx.lineTo(0, -lift - r * .43);
+        ctx.lineTo(r, r * .23);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawExit(x, y, r, time, seals, animation) {
+    const open = seals === 3;
+    const p = animation?.kind === 'escape' ? ease(animation.p) : 0;
+    const flare = p ? Math.sin(p * Math.PI) : 0;
+
+    if (open) localLight(x, y - r * .67, r * (3.4 + 2.4 * flare), '#ffd587a6', '#b971a43a');
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#090d1acc';
+    ctx.beginPath();
+    ctx.ellipse(0, r * .35, r * .92, r * .39, 0, 0, TAU);
+    ctx.fill();
+
+    for (const [scale, color, thickness] of [[1.14, '#282533', .18], [1.06, '#b9a27c', .075],
+      [.92, '#694d54', .13], [.82, open ? '#ffc982' : '#7f7791', .045]]) {
+      const w = r * .62 * scale;
+      const base = r * .22;
+      const height = r * 1.48 * scale;
+      ctx.lineWidth = r * thickness;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(-w, base);
+      ctx.lineTo(-w, -height * .49);
+      ctx.bezierCurveTo(-w, -height * .85, -w * .24, -height, 0, -height);
+      ctx.bezierCurveTo(w * .24, -height, w, -height * .85, w, -height * .49);
+      ctx.lineTo(w, base);
+      ctx.stroke();
+    }
+
+    const slit = r * (open ? .18 + .42 * p : .027);
+    const veil = ctx.createLinearGradient(-slit, 0, slit, 0);
+    veil.addColorStop(0, '#af737230');
+    veil.addColorStop(.50, open ? '#fff0bb' : '#746584');
+    veil.addColorStop(1, '#af737230');
+    ctx.fillStyle = veil;
+    ctx.beginPath();
+    ctx.ellipse(0, -r * .48, slit, r * (.64 + .14 * flare), 0, 0, TAU);
+    ctx.fill();
+
+    if (open) {
+      const gold = '#f4cf83';
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = r * .036;
+      ctx.globalAlpha = .55 + .42 * flare;
+      ctx.beginPath();
+      ctx.ellipse(0, r * .38, r * (.70 + p * .79), r * (.21 + p * .32), 0, 0, TAU);
+      ctx.stroke();
+      const altitude = r * (1.65 + 2.3 * p);
+      const starY = -altitude + Math.sin(time * 2) * r * .05;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.34);
+      ctx.lineTo(0, starY);
+      ctx.lineTo(-r * .24 * flare, starY - r * .25);
+      ctx.moveTo(0, starY);
+      ctx.lineTo(r * .31 * flare, starY - r * .34);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   function drawAstronomer(ctx, px2, py2, direction, walking, time, phase) {
     const r = cs * .34;
@@ -679,30 +632,6 @@ export function createScene(canvas, world) {
     ctx.restore();
   }
 
-  // ── Calibration animation ─────────────────────────────────────────────────────
-
-  function drawCalibrationAnim(ctx, anim, time) {
-    if (!anim || anim.kind !== 'calibration') return;
-    const p = anim.p;
-    const cx2 = px(anim.cell) + cs / 2;
-    const cy2 = py(anim.cell) + cs / 2;
-    ctx.save();
-    ctx.globalAlpha = p * 0.9;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + time;
-      const r2 = cs * (0.5 + p);
-      ctx.beginPath();
-      ctx.moveTo(cx2, cy2);
-      ctx.lineTo(cx2 + Math.cos(a) * r2, cy2 + Math.sin(a) * r2);
-      ctx.strokeStyle = P.exitGlow;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // ── Region boundary marker ────────────────────────────────────────────────────
-
   function draw(frame) {
     if (canvas.clientWidth !== cw || canvas.clientHeight !== ch) resize();
     updateCamera(frame);
@@ -730,7 +659,6 @@ export function createScene(canvas, world) {
       if (x + cs < -30 || x > cw + 30) continue;
       drawLandmark(ctx, cell, item, time, phase, frame.seals, frame.relic, animation);
     }
-    drawCalibrationAnim(ctx, animation, time);
     drawAstronomer(ctx, playerX, playerY, frame.direction, frame.walking, time, phase);
   }
 

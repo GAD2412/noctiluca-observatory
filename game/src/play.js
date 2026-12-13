@@ -63,7 +63,7 @@ function showResult() {
     ['Steps', journey.steps],
     ['Charted', Math.floor(journey.seen.size / journey.world.links.length * 100) + '%'],
     ['Lenses', '2 / 2'],
-    ['Vault relic', journey.relic ? 'Found' : 'Open'],
+    ['Vault relic', journey.relic ? 'Found' : 'Missed'],
     ['Best time', formatTime(best.time)],
   ];
   fields.result.replaceChildren(...values.map(([title, value]) => {
@@ -139,7 +139,9 @@ function displayFrame(now) {
   const label = landmarkHint(journey);
   fields.interact.hidden = !action || !label || Boolean(journey.motion || journey.event);
   text(fields.interact.lastElementChild, label);
-  const notice = !journey.motion && !journey.event && !action ? journey.notice || label : '';
+  const event = journey.event;
+  const phaseNotice = event?.kind === 'phase' ? (event.to === 'lunar' ? 'Lunar alignment · Moon Bridge' : 'Solar alignment · Sun Bridge') : '';
+  const notice = phaseNotice || (!journey.motion && !event && !action ? journey.notice || label : '');
   fields.notice.hidden = !notice;
   text(fields.notice, notice);
   requestAnimationFrame(displayFrame);
