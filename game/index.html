@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Noctiluca — The Meridian Observatory</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="observatory" data-mode="ready" data-phase="solar">
+    <header class="masthead">
+      <div class="title-mark">
+        <span class="crest" aria-hidden="true">✦</span>
+        <div><h1>Noctiluca</h1><p>The Meridian Observatory</p></div>
+      </div>
+      <div class="top-actions">
+        <button id="sound" type="button" aria-pressed="true" aria-label="Mute sound">Sound on</button>
+        <button id="pause" type="button">Pause <kbd>Esc</kbd></button>
+      </div>
+    </header>
+    <div class="play-layout">
+      <section class="playfield" aria-label="Astronomical maze">
+        <canvas id="maze" aria-label="Maze, bridges and astronomer"></canvas>
+        <div class="sector" aria-live="off">
+          <p id="sector-ordinal">I / III</p>
+          <h2 id="region-name">Solar Court</h2>
+        </div>
+        <div class="stage-caption">
+          <button id="interact" type="button" hidden><kbd>E</kbd><span></span></button>
+          <p id="notice" role="status" hidden></p>
+        </div>
+        <div id="overlay" class="overlay">
+          <div class="dialog">
+            <span class="dial-emblem" aria-hidden="true">✶</span>
+            <h2 id="overlay-title">Noctiluca</h2>
+            <p id="overlay-copy">Wake the observatory. Align its Sun and Moon instruments to reshape the maze and restore both lenses.</p>
+            <dl id="result" hidden></dl>
+            <div class="dialog-actions">
+              <button id="start" class="primary" type="button">Enter the observatory</button>
+              <button id="replay" type="button" hidden>Replay this maze</button>
+              <button id="new-seed" type="button" hidden>New maze</button>
+            </div>
+            <p class="keys">WASD or arrows to move · E to use instruments · Click a known path to walk</p>
+          </div>
+        </div>
+      </section>
+      <aside class="survey" aria-label="Field chart and run statistics">
+        <div class="panel-header"><span>Field chart</span><strong id="exploration">0%</strong></div>
+        <section class="chart-wrap" aria-label="Discovered maze map">
+          <canvas id="map" aria-label="Click a discovered passage to walk there"></canvas>
+          <div class="chart-key"><span class="you">You</span><span class="solar">Sun gate</span><span class="lunar">Moon gate</span></div>
+        </section>
+        <section class="current">
+          <p class="eyebrow">Current alignment</p>
+          <div class="phase"><span id="phase-symbol" aria-hidden="true">☉</span><strong id="phase-name">Solar</strong></div>
+          <p id="goal">Turn the Sun Orrery</p>
+        </section>
+        <section class="lens-progress" aria-label="Progress">
+          <div><span class="lens lunar">☽</span><span>Lunar Lens</span><output id="lunar-status">Dormant</output></div>
+          <div><span class="lens solar">☉</span><span>Solar Lens</span><output id="solar-status">Dormant</output></div>
+        </section>
+        <div class="metrics">
+          <div><span>Time</span><output id="time">0:00</output></div>
+          <div><span>Steps</span><output id="steps">0</output></div>
+        </div>
+        <div class="chart-footer"><button id="restart" type="button">Restart</button><span id="seed"></span></div>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="src/play.js"></script>
+</body>
+</html>
