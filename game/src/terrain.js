@@ -126,25 +126,33 @@ function wall(ctx, x, y, size, vertical, stone, index) {
   }
 }
 
-function platform(ctx, x, y, w, h, size, stone, region) {
-  const depth = Math.round(size * .35);
-  polygon(ctx, '#071018aa', [[x + 5, y + h - 1], [x + w - 3, y + h - 1],
-    [x + w + depth * .7, y + h + depth * 1.6], [x - depth * .25, y + h + depth * 1.4]]);
-  const face = ctx.createLinearGradient(x, y + h, x, y + h + depth);
+function cliffFace(ctx, x, y, size, stone, region, east, south) {
+  const depth = Math.round(size * [.34, .59, .44][region]);
+  if (east) {
+    const e = x + size - 1;
+    polygon(ctx, stone.foot, [[e, y], [e + depth * .42, y + depth * .58],
+      [e + depth * .48, y + size + depth * .59], [e, y + size]]);
+    ctx.strokeStyle = '#b1aca642';
+    insetLine(ctx, e + depth * .18, y + depth * .24, e + depth * .20, y + size + depth * .27);
+  }
+  if (!south) return;
+  const base = y + size;
+  const face = ctx.createLinearGradient(x, base - 1, x, base + depth);
   face.addColorStop(0, stone.face);
   face.addColorStop(1, stone.foot);
-  polygon(ctx, face, [[x, y + h - 1], [x + w, y + h - 1],
-    [x + w - 7, y + h + depth], [x + 6, y + h + depth]]);
-  polygon(ctx, stone.foot, [[x + w - 1, y], [x + w + depth * .27, y + 5],
-    [x + w + depth * .29, y + h + depth * .35], [x + w - 3, y + h + depth]]);
+  polygon(ctx, '#0710188c', [[x - 2, base], [x + size - 1, base],
+    [x + size + depth * .54, base + depth * 1.42], [x - 3, base + depth * 1.27]]);
+  polygon(ctx, face, [[x, base - 1], [x + size, base - 1],
+    [x + size + depth * .22, base + depth], [x + 3, base + depth]]);
   ctx.strokeStyle = stone.trim;
-  ctx.globalAlpha = .52;
+  ctx.globalAlpha = .54;
   ctx.lineWidth = .9;
-  insetLine(ctx, x + 3, y + h + depth * .22, x + w - 3, y + h + depth * .22);
+  insetLine(ctx, x + 1, base + depth * .22, x + size + depth * .05, base + depth * .22);
+  insetLine(ctx, x + 3, base + depth * .65, x + size + depth * .10, base + depth * .65);
   ctx.strokeStyle = stone.rim;
-  for (let tick = 0; tick < 14; tick++) {
-    const xt = x + (tick + .5) * w / 14;
-    insetLine(ctx, xt, y + h + depth * .23, xt + (region === 1 ? -3 : 3), y + h + depth * .72);
+  for (let tick = 0; tick < 3; tick++) {
+    const xt = x + (tick + .5) * size / 3;
+    insetLine(ctx, xt, base + depth * .23, xt + (region === 1 ? -3 : 3), base + depth * .66);
   }
   ctx.globalAlpha = 1;
 }
@@ -174,7 +182,7 @@ function pier(ctx, x, y, size, stone) {
 export function createTerrainLayer(world) {
   const canvas = document.createElement('canvas');
   let signature = '';
-  const pad = 36;
+  const pad = 54;
 
   function draw(ctx, size, gap, originX, originY) {
     const key = [size, gap].join(':');
@@ -187,10 +195,15 @@ export function createTerrainLayer(world) {
       const xOf = cell => (column(cell) * size + regionOf(cell) * gap);
       const yOf = cell => row(cell) * size;
 
-      for (let region = 0; region < STONE.length; region++) {
-        platform(ink, region * (7 * size + gap), 0, size * 7, size * world.height, size, STONE[region], region);
+      for (const cell of world.walkable) {
+        const col = column(cell);
+        const line = row(cell);
+        const region = regionOf(cell);
+        const east = col % 7 === 6 || !world.walkable.has(id(col + 1, line));
+        const south = line === world.height - 1 || !world.walkable.has(id(col, line + 1));
+        cliffFace(ink, xOf(cell), yOf(cell), size, STONE[region], region, east, south);
       }
-      for (let cell = 0; cell < world.links.length; cell++) {
+      for (const cell of world.walkable) {
         const stone = STONE[regionOf(cell)];
         floorTile(ink, cell, xOf(cell), yOf(cell), size, stone, world.seed);
       }
@@ -207,7 +220,7 @@ export function createTerrainLayer(world) {
           }
         }
       }
-      for (let cell = 0; cell < world.links.length; cell++) {
+      for (const cell of world.walkable) {
         const x = xOf(cell);
         const y = yOf(cell);
         const col = column(cell);
@@ -215,13 +228,14 @@ export function createTerrainLayer(world) {
         const stone = STONE[regionOf(cell)];
         const right = id(col + 1, line);
         const down = id(col, line + 1);
-        if (col % 7 === 0 && (col === 0 || world.edgeByKey.get(edgeKey(cell - 1, cell))?.kind !== 'bridge')) {
+        const openWest = col > 0 && world.edgeByKey.get(edgeKey(cell - 1, cell))?.kind === 'bridge';
+        if ((col % 7 === 0 || !world.walkable.has(id(col - 1, line))) && !openWest) {
           wall(ink, x, y, size, true, stone, cell);
         }
         if (col === world.width - 1 || !world.edgeByKey.has(edgeKey(cell, right))) {
           wall(ink, x + size, y, size, true, stone, cell + 1);
         }
-        if (line === 0) wall(ink, x, y, size, false, stone, cell + 2);
+        if (line === 0 || !world.walkable.has(id(col, line - 1))) wall(ink, x, y, size, false, stone, cell + 2);
         if (line === world.height - 1 || !world.edgeByKey.has(edgeKey(cell, down))) {
           wall(ink, x, y + size, size, false, stone, cell + 3);
         }

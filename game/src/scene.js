@@ -24,6 +24,9 @@ export function createScene(canvas, world) {
   let cw, ch, dpr, cs, gap, ox, oy;
   let stars = null;
   let cameraX = null;
+  let viewScale = 1;
+  let viewX = 0;
+  let viewY = 0;
 
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -97,7 +100,7 @@ export function createScene(canvas, world) {
 
   function shadeTerrain(frame) {
     const activeRegion = regionOf(frame.cell);
-    for (let cell = 0; cell < world.links.length; cell++) {
+    for (const cell of world.walkable) {
       const x = px(cell);
       if (x + cs < -20 || x > cw + 20) continue;
       const y = py(cell);
@@ -632,6 +635,17 @@ export function createScene(canvas, world) {
     ctx.restore();
   }
 
+  function focusMechanism(frame, x, y) {
+    const event = frame.animation;
+    const amount = event && !frame.reducedMotion ? Math.sin(Math.PI * event.p) : 0;
+    viewScale = 1 + amount * (event?.kind === 'phase' ? .19 : .12);
+    viewX = clamp(x, cw * .27, cw * .73);
+    viewY = clamp(y - cs * .4, ch * .25, ch * .72);
+    ctx.translate(viewX, viewY);
+    ctx.scale(viewScale, viewScale);
+    ctx.translate(-viewX, -viewY);
+  }
+
   function draw(frame) {
     if (canvas.clientWidth !== cw || canvas.clientHeight !== ch) resize();
     updateCamera(frame);
@@ -639,6 +653,10 @@ export function createScene(canvas, world) {
     const { phase, animation, seen } = frame;
     const time = frame.reducedMotion ? 0 : frame.time;
     drawSky(frame);
+    const playerX = wx2px(frame.x);
+    const playerY = wy2py(frame.y);
+    ctx.save();
+    focusMechanism(frame, playerX, playerY);
     terrain.draw(ctx, cs, gap, ox, oy);
     shadeTerrain(frame);
 
@@ -648,10 +666,13 @@ export function createScene(canvas, world) {
     }
     drawPhaseRelay(animation);
 
-    const playerX = wx2px(frame.x);
-    const playerY = wy2py(frame.y);
     const lunar = (animation?.to ?? phase) === 'lunar';
     localLight(playerX, playerY, cs * 3.45, lunar ? '#90c4ff61' : '#ffc07c66', lunar ? '#78b6dc19' : '#db934223');
+    if (animation?.kind === 'phase') {
+      const swell = Math.sin(Math.PI * animation.p);
+      localLight(playerX, playerY - cs * .28, cs * (2.2 + swell * 3.9),
+        lunar ? '#b9e8ff7a' : '#ffc16b86', lunar ? '#78b6dc23' : '#db934239');
+    }
 
     for (const [cell, item] of world.landmarks) {
       if (!seen.has(cell) && cell !== frame.cell) continue;
@@ -660,21 +681,23 @@ export function createScene(canvas, world) {
       drawLandmark(ctx, cell, item, time, phase, frame.seals, frame.relic, animation);
     }
     drawAstronomer(ctx, playerX, playerY, frame.direction, frame.walking, time, phase);
+    ctx.restore();
   }
 
   // ── hitTest ────────────────────────────────────────────────────────────────────
 
   function hitTest(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const sx = (clientX - rect.left) * (cw / rect.width);
-    const sy = (clientY - rect.top)  * (ch / rect.height);
+    const sx = ((clientX - rect.left) * (cw / rect.width) - viewX) / viewScale + viewX;
+    const sy = ((clientY - rect.top) * (ch / rect.height) - viewY) / viewScale + viewY;
     const land = sx - ox;
     const region = Math.floor(land / (7 * cs + gap));
     const inner = land - region * (7 * cs + gap);
     const col = Math.floor(inner / cs) + 7 * region;
     const line = Math.floor((sy - oy) / cs);
     if (region < 0 || region > 2 || inner >= 7 * cs || line < 0 || line >= H) return null;
-    return line * W + col;
+    const cell = line * W + col;
+    return world.walkable.has(cell) ? cell : null;
   }
 
   return { draw, hitTest };

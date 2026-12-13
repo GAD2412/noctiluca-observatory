@@ -61,7 +61,7 @@ function showResult() {
   const values = [
     ['Time', formatTime(journey.elapsed)],
     ['Steps', journey.steps],
-    ['Charted', Math.floor(journey.seen.size / journey.world.links.length * 100) + '%'],
+    ['Charted', Math.floor(journey.seen.size / journey.world.walkable.size * 100) + '%'],
     ['Lenses', '2 / 2'],
     ['Vault relic', journey.relic ? 'Found' : 'Missed'],
     ['Best time', formatTime(best.time)],
@@ -127,7 +127,7 @@ function displayFrame(now) {
   text(fields.goal, currentGoal(journey));
   text(fields.time, formatTime(journey.elapsed));
   text(fields.steps, journey.steps);
-  text(fields.exploration, Math.floor(journey.seen.size / journey.world.links.length * 100) + '%');
+  text(fields.exploration, Math.floor(journey.seen.size / journey.world.walkable.size * 100) + '%');
   text(fields.seed, 'Seed ' + journey.world.seed.toString(36).toUpperCase());
   for (const [name, bit] of [['lunar', 1], ['solar', 2]]) {
     const output = fields[name + '-status'];

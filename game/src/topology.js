@@ -42,6 +42,15 @@ const SPINES = [
     [19, 4], [19, 5]],
 ];
 
+const TERRACES = [
+  ['..###..', '.#####.', '#######', '#######', '#######', '#######',
+    '#######', '#######', '#######', '.#####.', '..###..'],
+  ['.#####.', '######.', '#..###.', '#######', '#######', '#######',
+    '#######', '.###.##', '.######', '.#####.', '..###..'],
+  ['...#...', '..###..', '.#####.', '.#####.', '#######', '#######',
+    '#######', '.#####.', '..####.', '..###..', '...#...'],
+];
+
 const RELIC_SITES = [
   { room: [12, 1], door: [12, 2], name: 'The Comet Vault' },
   { room: [8, 9], door: [8, 8], name: 'The Tideglass Vault' },
@@ -59,6 +68,14 @@ export function buildWorld(seed = START_SEED) {
   const parents = Array.from({ length }, (_, i) => i);
   const landmarks = new Map();
   const stations = new Set();
+  const walkable = new Set();
+  for (let region = 0; region < TERRACES.length; region++) {
+    for (let y = 0; y < HEIGHT; y++) {
+      for (let localX = 0; localX < 7; localX++) {
+        if (TERRACES[region][y][localX] === '#') walkable.add(id(region * 7 + localX, y));
+      }
+    }
+  }
   const start = id(1, 5);
   const exit = id(19, 5);
   const relicSite = RELIC_SITES[pick(RELIC_SITES.length)];
@@ -120,7 +137,7 @@ export function buildWorld(seed = START_SEED) {
     const extra = [];
     for (const [a, b] of shuffle(candidates, pick)) {
       const key = edgeKey(a, b);
-      if (a === relicCell || b === relicCell || key === shortcut || edgeByKey.has(key)) continue;
+      if (!walkable.has(a) || !walkable.has(b) || a === relicCell || b === relicCell || key === shortcut || edgeByKey.has(key)) continue;
       if (join(a, b)) addEdge(a, b);
       else extra.push([a, b]);
     }
@@ -148,7 +165,7 @@ export function buildWorld(seed = START_SEED) {
   landmark([19, 5], 'exit', 'Zenith Gate');
 
   return { width: WIDTH, height: HEIGHT, seed: seed >>> 0, regions: REGIONS, start, exit,
-    edges, links, edgeByKey, landmarks, stations, relicCell };
+    edges, links, edgeByKey, landmarks, stations, relicCell, walkable };
 }
 
 export function moveTarget(world, cell, phase, key) {

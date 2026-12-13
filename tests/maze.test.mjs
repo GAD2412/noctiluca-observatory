@@ -18,7 +18,8 @@ test('256 seeded mazes are deterministic, distinct and escapable from every reac
     assert.ok(hasReciprocalTopology(world), 'reciprocal topology ' + seed);
     const complete = explore(world, { collectRelic: true });
     assert.ok(complete.winning, 'reachable escape ' + seed);
-    assert.equal(complete.visitedCells, world.width * world.height, 'reachable cells ' + seed);
+    assert.equal(complete.visitedCells, world.walkable.size, 'reachable terraces ' + seed);
+    assert.ok(world.walkable.size < world.width * world.height, 'visible chasms ' + seed);
     assert.equal(complete.solvableStates, complete.visitedStates, 'no trapped state ' + seed);
     assert.equal(explore(world, { limitSwitches: 1 }).winning, 0, 'at least two phase changes ' + seed);
     states += complete.visitedStates;
@@ -36,6 +37,7 @@ test('walls, bridges and progressive charting use the same topology', () => {
   assert.equal(moveTarget(world, bank, 'solar', 'ArrowRight'), null);
   assert.equal(moveTarget(world, bank, 'lunar', 'ArrowRight'), across);
   assert.equal(moveTarget(world, id(0, 0), 'solar', 'ArrowLeft'), null);
+  assert.equal(moveTarget(world, id(0, 2), 'solar', 'ArrowUp'), null, 'a cliff cannot be crossed');
   assert.equal(visibleFrom(world, bank, 'solar').has(across), false);
   assert.equal(visibleFrom(world, bank, 'lunar').has(across), true);
   assert.equal(routeTo(world, bank, across, 'solar', new Set([bank, across])), null);
